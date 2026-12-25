@@ -45,11 +45,7 @@ jobs:
       - name: Put the shop up
         run: |
           sudo cp -r infra/azure/host /srv/1984-bookstore
-          sudo mkdir /srv/1984-bookstore/seed
-          python3 -c "import sys; from pathlib import Path; sys.path.insert(0, 'tests'); from fixtures_importer import shop_file; shop_file(Path('bookstore.db'))"
-          sudo cp bookstore.db /srv/1984-bookstore/seed/
           sudo REPO="$REPO" REF="$REF" SITE_HOST="$SITE_HOST" OWNER_EMAIL="$OWNER_EMAIL" bash /srv/1984-bookstore/host-up.sh | tee first.log
-          grep -E '^books: [1-9]' first.log     # the old shop's catalog was imported
           grep -q 'owner@example.com: Owner' first.log
       - name: The front door
         run: |
@@ -71,12 +67,44 @@ jobs:
           expect 401 -u "review:$password" https://localhost/api/v1/books
           expect 308 http://localhost/
           curl -skI -u "review:$password" https://localhost/ | grep -i 'x-robots-tag: noindex'
-      - name: Again, keeping the data and the passwords
+      - name: Load a shop's data over it, as deploy.sh --data does
+        working-directory: /srv/1984-bookstore
         run: |
-          before="$(sudo cat /srv/1984-bookstore/gate-password /srv/1984-bookstore/gate/users)"
-          sudo REPO="$REPO" REF="$REF" SITE_HOST="$SITE_HOST" OWNER_EMAIL="$OWNER_EMAIL" bash /srv/1984-bookstore/host-up.sh | tee second.log
-          ! grep -q 'first password' second.log
-          [ "$before" = "$(sudo cat /srv/1984-bookstore/gate-password /srv/1984-bookstore/gate/users)" ]
+          up() { sudo REPO="$REPO" REF="$REF" SITE_HOST="$SITE_HOST" OWNER_EMAIL="$OWNER_EMAIL" bash host-up.sh; }
+          shop() { sudo docker compose -f compose.prod.yml -f compose.review.yml --env-file .env exec -T app python -m bookstore "$@" </dev/null; }
+          passwords() { sudo cat gate-password gate/users; }
+          before="$(passwords)"
+          shop seed
+          sudo docker exec -i 1984-bookstore-db-1 psql -U bookstore -d bookstore -At < counts.sql | sudo tee seed/expected
+          sudo docker exec 1984-bookstore-db-1 pg_dump -U bookstore -d bookstore -Fc --no-owner --exclude-table-data=django_session | sudo tee seed/shop.dump >/dev/null
+          mkdir -p "$RUNNER_TEMP/m/media" && echo photo > "$RUNNER_TEMP/m/media/ci.txt"
+          tar -C "$RUNNER_TEMP/m" -cf - media | sudo tee seed/media.tar >/dev/null
+          shop staff add after-the-dump@example.com       # must be gone once the dump is loaded
+          up | tee "$RUNNER_TEMP/data.log"
+          grep -E '^data: books=[1-9].* users=1 $' "$RUNNER_TEMP/data.log"
+          ! grep -q 'first password' "$RUNNER_TEMP/data.log"
+          sudo sh -c 'ls backups/*-before-data/bookstore.dump'
+          sudo docker exec 1984-bookstore-app-1 cat /data/media/ci.txt
+          [ "$before" = "$(passwords)" ]
+      - name: Again, keeping the data
+        working-directory: /srv/1984-bookstore
+        run: |
+          sudo REPO="$REPO" REF="$REF" SITE_HOST="$SITE_HOST" OWNER_EMAIL="$OWNER_EMAIL" bash host-up.sh | tee "$RUNNER_TEMP/again.log"
+          [ "$(grep ^data: "$RUNNER_TEMP/again.log")" = "$(grep ^data: "$RUNNER_TEMP/data.log")" ]
+          curl -skf https://localhost/readyz
+      - name: A new machine with data waiting, as the first deploy to Azure is
+        working-directory: /srv/1984-bookstore
+        run: |
+          sudo sh -c 'cat backups/*-before-data/bookstore.dump' > "$RUNNER_TEMP/kept.dump"   # root's folder
+          sudo docker compose -f compose.prod.yml -f compose.review.yml --env-file .env down -v
+          sudo rm -rf .env gate gate-password backups src
+          sudo cp "$RUNNER_TEMP/kept.dump" seed/shop.dump
+          tar -C "$RUNNER_TEMP/m" -cf - media | sudo tee seed/media.tar >/dev/null
+          sudo sed -i 's/^users=.*/users=2/' seed/expected      # that backup was taken with the second account
+          sudo REPO="$REPO" REF="$REF" SITE_HOST="$SITE_HOST" OWNER_EMAIL="$OWNER_EMAIL" bash host-up.sh | tee "$RUNNER_TEMP/new.log"
+          grep -E '^data: books=[1-9].* users=2 $' "$RUNNER_TEMP/new.log"
+          sudo docker exec 1984-bookstore-app-1 cat /data/media/ci.txt
+          curl -skf https://localhost/readyz
       - name: Logs
         if: failure()
         run: cd /srv/1984-bookstore && sudo docker compose -f compose.prod.yml -f compose.review.yml --env-file .env logs --tail 80
