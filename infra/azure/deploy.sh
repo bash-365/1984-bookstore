@@ -5,13 +5,15 @@
 #   infra/azure/deploy.sh             plan: what would change in Azure; saved for --apply
 #   infra/azure/deploy.sh --apply     carry out exactly that plan, then put the shop on the machine
 #   infra/azure/deploy.sh --update    only the shop: build and start REF, keep the data
+#   infra/azure/deploy.sh --data      replace the review copy's data with the local shop's (it is backed up first)
 #   infra/azure/deploy.sh --check     does the public site answer as it should
 #   infra/azure/deploy.sh --destroy   plan removing everything; --apply then removes it
 #
 # From the environment:
 #   REF           the pushed commit, branch or tag to run (default: origin/main's commit)
 #   OWNER_EMAIL   the first staff account (default: the last plan's, then git's user.email)
-#   DATA_DIR      holds bookstore.db and book-inventory-digitized/ (default: the main checkout)
+#   LOCAL         the local shop's compose project, whose database is the master dataset (default: bookstore)
+#   DATA_DIR      holds book-inventory-digitized/, the cards' images and covers (default: the main checkout)
 #   SSH_KEY       the private key to log in with (default: ~/.ssh/id_ed25519)
 #   SSH_FROM      who may reach SSH, as CIDR (default: this machine's public address)
 #   STATE_DIR     OpenTofu's state and the saved plan (default: ~/.local/state/1984-bookstore/azure-dev)
@@ -22,12 +24,13 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mode="${1:-plan}"
 mode="${mode#--}"
 case "$mode" in
-  plan | apply | update | check | destroy) ;;
+  plan | apply | update | data | check | destroy) ;;
   *) sed -n '2,/^set /p' "${BASH_SOURCE[0]}" | sed -n 's/^# \{0,1\}//p'; exit 2 ;;
 esac
 
 REPO=https://github.com/bash-365/1984-bookstore
 DATA_DIR="${DATA_DIR:-$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)")}"
+LOCAL="${LOCAL:-bookstore}"
 SSH_KEY="${SSH_KEY:-$HOME/.ssh/id_ed25519}"
 STATE_DIR="${STATE_DIR:-$HOME/.local/state/1984-bookstore/azure-dev}"
 if [[ "$mode" == apply && -s "$STATE_DIR/ref" ]]; then REF="${REF:-$(cat "$STATE_DIR/ref")}"; fi   # the commit the plan named
@@ -36,7 +39,7 @@ OWNER_EMAIL="${OWNER_EMAIL:-$(git -C "$here" config user.email || true)}"
 REF="${REF:-$(git -C "$here" rev-parse origin/main)}"
 [[ "$REF" =~ ^[A-Za-z0-9._/-]+$ ]] || die "REF is not a commit, branch or tag: $REF"
 [[ "$OWNER_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || die "set OWNER_EMAIL to the owner's address"
-for tool in az tofu ssh rsync sqlite3 curl; do command -v "$tool" >/dev/null || die "$tool is required"; done
+for tool in az tofu ssh rsync docker curl; do command -v "$tool" >/dev/null || die "$tool is required"; done
 mkdir -p "$STATE_DIR"
 chmod 700 "$STATE_DIR"
 plan="$STATE_DIR/plan"
@@ -75,8 +78,21 @@ ssh_opts=(-i "$SSH_KEY" -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFi
 remote() { ssh "${ssh_opts[@]}" "$login@$address" "$@"; }
 send() { rsync -az --partial -e "ssh -i $SSH_KEY -o UserKnownHostsFile=$STATE_DIR/known_hosts" --rsync-path='sudo rsync' "$@"; }
 
+# The master dataset is the local shop's database (`docker compose up`): one consistent dump of it, its uploaded
+# files, and the counts the copy must match. Sessions stay behind.
+snapshot() {
+  local db="$LOCAL-db-1" out="$STATE_DIR/snapshot"
+  docker exec "$db" pg_isready -q -U bookstore 2>/dev/null \
+    || die "the local shop's database is not running; in the main checkout: docker compose up -d"
+  mkdir -p "$out"
+  docker exec -i "$db" psql -U bookstore -d bookstore -At < "$here/host/counts.sql" > "$out/expected"
+  docker exec "$db" pg_dump -U bookstore -d bookstore -Fc --no-owner --exclude-table-data=django_session > "$out/shop.dump"
+  docker exec "$LOCAL-app-1" tar -C /data -cf - media > "$out/media.tar"
+  echo "== the local shop's data: $(tr '\n' ' ' < "$out/expected")"
+}
+
 put_shop() {
-  local tries=0 app=/srv/1984-bookstore tmp
+  local tries=0 app=/srv/1984-bookstore
   echo "== waiting for the machine (a new one installs Docker first)"
   until remote true </dev/null 2>/dev/null; do
     tries=$((tries + 1))
@@ -86,20 +102,17 @@ put_shop() {
   remote 'sudo cloud-init status --wait >/dev/null; docker --version && sudo mkdir -p /srv/1984-bookstore/seed /srv/1984-bookstore/cards' </dev/null \
     || die "the first boot did not finish; see: cloud-init status --long on the machine"
   send "$here/host/" "$login@$address:$app/"
-  if [[ -f "$DATA_DIR/bookstore.db" ]] && ! remote "sudo test -f $app/seed/bookstore.db" </dev/null; then
-    echo "== copying the catalog"
-    tmp="$(mktemp -d)"
-    sqlite3 -readonly "$DATA_DIR/bookstore.db" ".backup '$tmp/bookstore.db'"
-    sqlite3 "$tmp/bookstore.db" 'pragma journal_mode=delete' >/dev/null   # the import reads it from a read-only mount
-    send "$tmp/bookstore.db" "$login@$address:$app/seed/"
-    rm -f "$tmp/bookstore.db"*
-    rmdir "$tmp"
+  if [[ -s "$STATE_DIR/snapshot/shop.dump" ]]; then
+    echo "== copying the data"
+    send "$STATE_DIR/snapshot/" "$login@$address:$app/seed/"
+    rm -r "$STATE_DIR/snapshot"
   fi
   if [[ -d "$DATA_DIR/book-inventory-digitized/pages" ]]; then
     echo "== copying the cards' images and covers (about 400 MB the first time)"
     send "$DATA_DIR/book-inventory-digitized/pages" "$DATA_DIR/book-inventory-digitized/covers" "$login@$address:$app/cards/"
   fi
   remote "sudo REPO='$REPO' REF='$REF' SITE_HOST='$host' OWNER_EMAIL='$OWNER_EMAIL' bash $app/host-up.sh" </dev/null
+  touch "$STATE_DIR/loaded"   # later applies keep the data that is there
 }
 
 check() {
@@ -152,13 +165,16 @@ case "$mode" in
     newer="$(find "$here" -maxdepth 1 \( -name '*.tf' -o -name cloud-init.yml \) -newer "$plan" -print -quit)"
     [[ -z "$newer" ]] || die "$newer changed after the plan was made; run $0 again and read the new plan"
     init
+    # Before anything is created: a first deploy without its data is no use.
+    if ! tofu_ show -json "$plan" | grep -q '"actions":\["delete"\]' && [[ ! -f "$STATE_DIR/loaded" ]]; then snapshot; fi
     tofu_ apply -input=false "$plan"
     rm -f "$plan"
-    if [[ -z "$(tofu_ state list)" ]]; then echo "deploy: everything is removed"; exit 0; fi
+    if [[ -z "$(tofu_ state list)" ]]; then rm -f "$STATE_DIR/loaded"; echo "deploy: everything is removed"; exit 0; fi
     where
     put_shop
     check
     ;;
   update) init; where; put_shop; check ;;
+  data) init; where; snapshot; put_shop; check ;;
   check) init; where; check ;;
 esac

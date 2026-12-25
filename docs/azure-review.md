@@ -32,9 +32,21 @@ OWNER_EMAIL=you@example.com infra/azure/deploy.sh    # the plan; nothing changes
 infra/azure/deploy.sh --apply                        # carries out that plan, then builds and starts the shop
 ```
 
-The first run copies `bookstore.db` and the cards' images from the main checkout, imports the catalog, and makes the owner's account (the plan's `OWNER_EMAIL`, else git's `user.email`). It ends by printing the review password and the owner's first password, and by checking the public site. The owner's password is shown once. Staff must set up an authenticator app before the workbench opens, as in production.
+The first run also copies the data (below) and the cards' images. It ends by printing the review password and by checking the public site. Staff sign in with the password they have locally, and must set up an authenticator app before the workbench opens, as in production.
 
 OpenTofu's state stays in `~/.local/state/1984-bookstore/azure-dev`, outside every checkout.
+
+## The data
+
+**The local shop's Postgres database is the master dataset** (`docker compose up` in the main checkout). `bookstore.db`, the old SQLite file, is only where it came from; do not import that file over it.
+
+The first deploy takes a dump of the local database and its uploaded files, restores it beside the empty one on the machine, compares the counts of books, cards, copies, orders, pages, events and accounts, and only then puts it in place. Later updates of the code keep the data that is on the machine. To send a newer copy:
+
+```bash
+infra/azure/deploy.sh --data
+```
+
+That **replaces** everything on the review copy, including what reviewers entered, after backing it up to `backups/` on the machine. Data goes one way, from the local shop to Azure.
 
 ## Change it and look at it
 
