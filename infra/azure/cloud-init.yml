@@ -1,0 +1,9 @@
+#cloud-config
+# First boot of the review machine: Docker and swap. The shop itself is put there afterwards by deploy.sh,
+# because a change to this file makes a new machine.
+package_update: true
+packages: [docker.io, docker-compose-v2, docker-buildx, git, curl, rsync]
+swap:
+  filename: /swapfile
+  size: 2147483648
+  maxsize: 2147483648

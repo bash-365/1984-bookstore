@@ -1,0 +1,18 @@
+# The review copy's front door. One shared password keeps the public, search engines and the cards' and
+# covers' images behind it; the shop's own sign-in and roles are unchanged behind that.
+{$SITE_HOST} {
+	encode zstd gzip
+	header X-Robots-Tag "noindex, nofollow"
+
+	# The API asks for a staff session or an API key itself, and webhooks are signed.
+	@gated not path /api/* /webhooks/* /healthz /readyz /version
+	basic_auth @gated {
+		import /etc/caddy/gate/users
+	}
+
+	# The review password is for Caddy: the app must not take it for one of its own credentials.
+	@review header Authorization Basic*
+	request_header @review -Authorization
+
+	reverse_proxy app:8040
+}

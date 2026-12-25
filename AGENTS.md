@@ -45,6 +45,7 @@ bookstore staff add you@example.com --role Owner
 | `src/bookstore/*/management/commands/` | The CLI, one module per command or group |
 | `tests/` | pytest on Postgres; providers faked with `FakeWeb` (httpx MockTransport) |
 | `tools/test.sh`, `tools/ops/` | The check CI runs; deploy, backup and restore-drill scripts for the server |
+| `infra/azure/` | The review copy on Azure (OpenTofu and what runs on the machine): the maintainer applies it, never an agent or CI ([docs/azure-review.md](docs/azure-review.md)) |
 | `tools/openlibrary/`, `tools/graph/`, `tools/digitize/`, `tools/brand/` | Open Library's dumps; the graph into Neo4j; the card-PDF digitizing pipeline; the brand's marks (edit `build.py`, never its output) |
 | `legacy/` | The 2023 scripts and data, kept as restored: do not edit |
 
@@ -71,4 +72,5 @@ bookstore staff add you@example.com --role Owner
 - **UPS-BE-03 (cursor pagination):** `/api/v1/search` pages by an opaque offset cursor because results are ranked by relevance or by a sort the caller picks, and can be grouped (a book listed once per author or section), so there is no single key to page by.
 - **UPS-BE-02 (JSON only):** `/api/v1/exports/*.csv` returns CSV; it is a file for a spreadsheet. The channel feeds (UIEE, tab-delimited) are files for the marketplaces.
 - **UPS-FE-05 (mono stack):** `--fleet-font-mono` puts `"Courier New", Courier` ahead of `ui-monospace, SFMono-Regular, Menlo`, because the inventory cards were typed and the brand's records and asides are set like them. All are system fonts; no webfont is loaded.
+- **Azure only, with local state** (hub constitution § 32, the three-provider interface and remote state): `infra/azure/` is a temporary review copy that one person applies and then removes; production is the fleet's Google Cloud node (hub ADR 0020).
 - **The Open Library mirror is a SQLite file** (UPS-OPS-30 names Postgres for an app's data): it is a 29 GB read-only lookup table built from Open Library's dumps, not the shop's data, and SQLite reads it without a server.

@@ -1,0 +1,33 @@
+# What the review copy adds to compose.prod.yml: Caddy in front (TLS and the review password), and the
+# digitized cards' images and covers, read-only.
+services:
+  app:
+    environment:
+      BOOKSTORE_CARD_IMAGES: /cards
+      BOOKSTORE_COVERS: /cards/covers
+    volumes:
+      - ./cards:/cards:ro
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      SITE_HOST: ${SITE_HOST:?set SITE_HOST in .env}
+    ports:
+      - "${REVIEW_HTTP:-80}:80"
+      - "${REVIEW_HTTPS:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./gate:/etc/caddy/gate:ro
+      - caddy-data:/data
+    depends_on:
+      - app
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    restart: unless-stopped
+
+volumes:
+  caddy-data:   # the certificate: without it every restart asks for a new one
+    name: bookstore-caddy
