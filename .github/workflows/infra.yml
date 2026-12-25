@@ -95,7 +95,7 @@ jobs:
       - name: A new machine with data waiting, as the first deploy to Azure is
         working-directory: /srv/1984-bookstore
         run: |
-          sudo cp backups/*-before-data/bookstore.dump "$RUNNER_TEMP/kept.dump"
+          sudo sh -c 'cat backups/*-before-data/bookstore.dump' > "$RUNNER_TEMP/kept.dump"   # root's folder
           sudo docker compose -f compose.prod.yml -f compose.review.yml --env-file .env down -v
           sudo rm -rf .env gate gate-password backups src
           sudo cp "$RUNNER_TEMP/kept.dump" seed/shop.dump
