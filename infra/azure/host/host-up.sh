@@ -58,8 +58,10 @@ if [[ -s seed/shop.dump ]]; then
   printf '%s\n' 'drop database if exists incoming;' 'create database incoming;' | sql postgres >/dev/null
   "${compose[@]}" exec -T db pg_restore -U bookstore -d incoming --no-owner --exit-on-error < seed/shop.dump
   diff seed/expected <(sql incoming < counts.sql) || { echo "host-up: the restored counts differ from the local shop's" >&2; exit 1; }
-  if [[ "$(echo "select to_regclass('books') is not null" | sql)" == t ]]; then ./backup.sh before-data; fi
-  "${compose[@]}" stop app worker beat
+  if [[ "$(echo "select to_regclass('books') is not null" | sql)" == t ]]; then
+    ./backup.sh before-data
+    "${compose[@]}" stop app worker beat
+  fi
   printf '%s\n' 'drop database bookstore with (force);' 'alter database incoming rename to bookstore;' | sql postgres >/dev/null
   if [[ -s seed/media.tar ]]; then
     "${compose[@]}" run --rm -T --no-deps app tar -C /data -xf - < seed/media.tar

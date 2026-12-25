@@ -92,6 +92,19 @@ jobs:
           sudo REPO="$REPO" REF="$REF" SITE_HOST="$SITE_HOST" OWNER_EMAIL="$OWNER_EMAIL" bash host-up.sh | tee "$RUNNER_TEMP/again.log"
           [ "$(grep ^data: "$RUNNER_TEMP/again.log")" = "$(grep ^data: "$RUNNER_TEMP/data.log")" ]
           curl -skf https://localhost/readyz
+      - name: A new machine with data waiting, as the first deploy to Azure is
+        working-directory: /srv/1984-bookstore
+        run: |
+          sudo cp backups/*-before-data/bookstore.dump "$RUNNER_TEMP/kept.dump"
+          sudo docker compose -f compose.prod.yml -f compose.review.yml --env-file .env down -v
+          sudo rm -rf .env gate gate-password backups src
+          sudo cp "$RUNNER_TEMP/kept.dump" seed/shop.dump
+          tar -C "$RUNNER_TEMP/m" -cf - media | sudo tee seed/media.tar >/dev/null
+          sudo sed -i 's/^users=.*/users=2/' seed/expected      # that backup was taken with the second account
+          sudo REPO="$REPO" REF="$REF" SITE_HOST="$SITE_HOST" OWNER_EMAIL="$OWNER_EMAIL" bash host-up.sh | tee "$RUNNER_TEMP/new.log"
+          grep -E '^data: books=[1-9].* users=2 $' "$RUNNER_TEMP/new.log"
+          sudo docker exec 1984-bookstore-app-1 cat /data/media/ci.txt
+          curl -skf https://localhost/readyz
       - name: Logs
         if: failure()
         run: cd /srv/1984-bookstore && sudo docker compose -f compose.prod.yml -f compose.review.yml --env-file .env logs --tail 80
