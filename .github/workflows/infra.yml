@@ -32,6 +32,9 @@ jobs:
   machine:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash   # with pipefail: `tee` must not hide a failure
     env:
       SITE_HOST: localhost
       OWNER_EMAIL: owner@example.com
@@ -45,7 +48,7 @@ jobs:
           sudo mkdir /srv/1984-bookstore/seed
           python3 -c "import sys; from pathlib import Path; sys.path.insert(0, 'tests'); from fixtures_importer import shop_file; shop_file(Path('bookstore.db'))"
           sudo cp bookstore.db /srv/1984-bookstore/seed/
-          sudo -E bash /srv/1984-bookstore/host-up.sh | tee first.log
+          sudo REPO="$REPO" REF="$REF" SITE_HOST="$SITE_HOST" OWNER_EMAIL="$OWNER_EMAIL" bash /srv/1984-bookstore/host-up.sh | tee first.log
           grep -E '^books: [1-9]' first.log     # the old shop's catalog was imported
           grep -q 'owner@example.com: Owner' first.log
       - name: The front door
@@ -71,7 +74,7 @@ jobs:
       - name: Again, keeping the data and the passwords
         run: |
           before="$(sudo cat /srv/1984-bookstore/gate-password /srv/1984-bookstore/gate/users)"
-          sudo -E bash /srv/1984-bookstore/host-up.sh | tee second.log
+          sudo REPO="$REPO" REF="$REF" SITE_HOST="$SITE_HOST" OWNER_EMAIL="$OWNER_EMAIL" bash /srv/1984-bookstore/host-up.sh | tee second.log
           ! grep -q 'first password' second.log
           [ "$before" = "$(sudo cat /srv/1984-bookstore/gate-password /srv/1984-bookstore/gate/users)" ]
       - name: Logs
