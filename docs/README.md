@@ -23,6 +23,7 @@
 | [`docs/azure-review.md`](azure-review.md) | A temporary copy of 1984 Bookstore on one Azure machine, for looking the shop over before the production server is built: what it runs, what it costs, how to put it up, update it and take it down. |
 | [`docs/book-text.md`](book-text.md) | How a book's own pages come into 1984 Bookstore from ocrmd: chapters, the copyright page as edition evidence, search inside the books, search by meaning, Ask with passages, the MCP tools, and what is kept private. |
 | [`docs/brand.md`](brand.md) | The name, the story, the voice, the colours, the type and the marks of 1984 Bookstore, and where each may and may not be used. |
+| [`docs/cli.md`](cli.md) | Every `bookstore` command, grouped by task: finding books, receiving and moving stock, selling, intake and review, the market, the channels, accounts and the server. |
 | [`docs/intake.md`](intake.md) | How a scanned book becomes a catalog entry: the scan sources, the matching passes and their scores, the review queue, and when stock is received. |
 | [`docs/legacy.md`](legacy.md) | Where 1984 Bookstore came from: the inventory-card scripts in it-journey, how they were restored, and what their output taught the rebuild. |
 | [`docs/market-value.md`](market-value.md) | What the shop's books are worth on the open market: prices for every ISBN from Better World Books (through Open Library) and eBay, kept as history, and an estimated retail value for each book with its basis and confidence. |

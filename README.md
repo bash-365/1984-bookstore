@@ -59,6 +59,7 @@ The full index is [docs/README.md](docs/README.md). Start with these:
 - [docs/orders-and-till.md](docs/orders-and-till.md): the order every sale is, its steps, the money, the till and who can do what.
 - [docs/sales-channels.md](docs/sales-channels.md): Shopify, eBay, AbeBooks and Biblio: what each needs and what happens when a copy sells.
 - [docs/storefront.md](docs/storefront.md): the public store and library, checkout with Stripe, accounts, Ask's limits.
+- [docs/cli.md](docs/cli.md): every `bookstore` command, grouped by task.
 - [docs/operations.md](docs/operations.md): running it in production: deploys, backups, the restore drill, rollback, monitoring.
 - [docs/intake.md](docs/intake.md): how scans are matched, scored and reviewed.
 - [docs/market-value.md](docs/market-value.md), [docs/book-text.md](docs/book-text.md), [docs/ai-and-graph.md](docs/ai-and-graph.md), [docs/openlibrary-mirror.md](docs/openlibrary-mirror.md): the market, the text inside the books, AI and the graph, the local Open Library.
