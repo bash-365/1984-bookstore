@@ -1,0 +1,79 @@
+name: Infra
+
+# Checks infra/azure without touching Azure: the OpenTofu is formatted and valid, the scripts lint, and the
+# script that runs on the review machine brings the whole shop up on a clean Ubuntu, twice. It holds no cloud
+# credential and never plans or applies (docs/azure-review.md).
+
+on:
+  pull_request:
+    paths: [infra/**, compose.prod.yml, Dockerfile, tools/ops/**, .github/workflows/infra.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v1
+      - run: tofu fmt -check -recursive infra
+      - run: tofu -chdir=infra/azure init -backend=false -input=false
+      - run: tofu -chdir=infra/azure validate
+      - run: shellcheck infra/azure/deploy.sh infra/azure/host/host-up.sh
+      - name: Policy (reported, not enforced)
+        run: pipx run checkov -d infra/azure --framework terraform --compact --quiet --soft-fail
+
+  machine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITE_HOST: localhost
+      OWNER_EMAIL: owner@example.com
+      REPO: ${{ github.server_url }}/${{ github.repository }}
+      REF: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Put the shop up
+        run: |
+          sudo cp -r infra/azure/host /srv/1984-bookstore
+          sudo mkdir /srv/1984-bookstore/seed
+          python3 -c "import sys; from pathlib import Path; sys.path.insert(0, 'tests'); from fixtures_importer import shop_file; shop_file(Path('bookstore.db'))"
+          sudo cp bookstore.db /srv/1984-bookstore/seed/
+          sudo -E bash /srv/1984-bookstore/host-up.sh | tee first.log
+          grep -E '^books: [1-9]' first.log     # the old shop's catalog was imported
+          grep -q 'owner@example.com: Owner' first.log
+      - name: The front door
+        run: |
+          password="$(sudo cat /srv/1984-bookstore/gate-password)"
+          expect() {
+            want="$1"; shift
+            got="$(curl -sk -m 15 --retry 10 --retry-all-errors --retry-delay 2 -o /dev/null -w '%{http_code}' "$@")"
+            echo "$got (want $want) ${*: -1}"
+            [ "$got" = "$want" ]
+          }
+          expect 200 https://localhost/readyz
+          expect 401 https://localhost/
+          expect 401 https://localhost/staff/
+          expect 401 https://localhost/covers/
+          expect 401 https://localhost/api/v1/books
+          expect 200 -u "review:$password" https://localhost/
+          expect 200 -u "review:$password" https://localhost/books/
+          expect 200 -u "review:$password" https://localhost/accounts/login/
+          expect 401 -u "review:$password" https://localhost/api/v1/books
+          expect 308 http://localhost/
+          curl -skI -u "review:$password" https://localhost/ | grep -i 'x-robots-tag: noindex'
+      - name: Again, keeping the data and the passwords
+        run: |
+          before="$(sudo cat /srv/1984-bookstore/gate-password /srv/1984-bookstore/gate/users)"
+          sudo -E bash /srv/1984-bookstore/host-up.sh | tee second.log
+          ! grep -q 'first password' second.log
+          [ "$before" = "$(sudo cat /srv/1984-bookstore/gate-password /srv/1984-bookstore/gate/users)" ]
+      - name: Logs
+        if: failure()
+        run: cd /srv/1984-bookstore && sudo docker compose -f compose.prod.yml -f compose.review.yml --env-file .env logs --tail 80

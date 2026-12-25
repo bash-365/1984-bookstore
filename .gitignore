@@ -31,3 +31,9 @@ book-inventory-digitized/*
 # Django: collectstatic's output and uploaded files (a shop's own data)
 staticfiles/
 media/
+
+# OpenTofu: providers, plans and state (the state lives outside the checkout)
+.terraform/
+.terraform.lock.hcl
+*.tfstate*
+*.tfplan
