@@ -21,3 +21,5 @@ The work from here is tracked as GitHub issues, the backlog of record: the track
 ## Later
 
 What comes after the launch is the milestone [M6 · After launch](https://github.com/bamr87/1984-bookstore/milestone/7): shipping labels from the order page, Stripe Terminal at the till, the ERP ledger, Amazon, search engines' feeds, and the four brand features deferred in [brand.md](brand.md).
+
+The labels (#12, #53), the ERP ledger (#77) and the packages shared with label-studio and djangoerp have a plan of their own: [plans/cross-repo-stack.md](plans/cross-repo-stack.md) (proposed).
