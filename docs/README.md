@@ -40,4 +40,10 @@
 | --- | --- |
 | [`docs/adr/0001-django-postgres-and-commerce.md`](adr/0001-django-postgres-and-commerce.md) | 1984 Bookstore was a single-shop tool: one Python package on FastAPI, a plain-DOM web app, and SQLite with hand-written migrations, run on a machine in the shop. |
 
+### `docs/plans/`
+
+| Document | What it covers |
+| --- | --- |
+| [`docs/plans/cross-repo-stack.md`](plans/cross-repo-stack.md) | The plan to print labels from the shop with label-studio's engine, post the shop's sales to djangoerp's ledger, and keep the code the repositories share in packages: what goes where, in what order, and what the maintainer decides. |
+
 <!-- AUTO:docs-index:end -->
