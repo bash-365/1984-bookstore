@@ -48,7 +48,7 @@ jobs:
       - name: The version is a release
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.2.3"; exit 1; }
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: v${{ inputs.version }}
       - uses: google-github-actions/auth@v3
