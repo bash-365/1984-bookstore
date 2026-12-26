@@ -12,6 +12,7 @@ One Ubuntu machine (`Standard_B2s`, 2 vCPU and 4 GiB) in its own resource group,
 | Docker on first boot | `infra/azure/cloud-init.yml` |
 | What the review adds to `compose.prod.yml`, Caddy's rules, the script that builds and starts the shop | `infra/azure/host/` |
 | The one command | `infra/azure/deploy.sh` |
+| The alerts, and the report on demand | `infra/azure/monitoring.tf`, `infra/azure/monitor.py` |
 
 The address is `https://bash365-bookstore-dev.westus2.cloudapp.azure.com`; it needs no DNS record.
 
@@ -21,7 +22,7 @@ The address is `https://bash365-bookstore-dev.westus2.cloudapp.azure.com`; it ne
 
 ## What it costs
 
-About $36 a month if left on (West US 2 list prices, December 2026): the machine $30.37, its 32 GB disk $2.40, its address $3.65. Traffic is extra and small. A budget warns the subscription's owners by email at 80% of $50 spent and when $50 is forecast; it stops nothing.
+About $40 a month if left on (West US 2 list prices, December 2026): the machine $30.37, its 32 GB disk $2.40, its address $3.65, the alerts $3.30. Traffic is extra and small. A budget warns the subscription's owners by email at 90% of $50 spent and when $50 is forecast; it stops nothing.
 
 ## Put it up
 
@@ -47,6 +48,25 @@ infra/azure/deploy.sh --data
 ```
 
 That **replaces** everything on the review copy, including what reviewers entered, after backing it up to `backups/` on the machine. Data goes one way, from the local shop to Azure.
+
+## Watch it
+
+```bash
+infra/azure/monitor.py                       # health, activity and costs; changes nothing
+infra/azure/monitor.py health                # one of them; exits 1 when something is wrong
+infra/azure/monitor.py activity --days 30
+infra/azure/monitor.py --json
+```
+
+| Part | What it reads |
+| --- | --- |
+| Health | From outside: `/readyz`, that the password is asked for, the certificate's days left. On the machine: containers, scheduled tasks, the task queue, disk, memory, load, server errors, staff with no authenticator app. From Azure: outages and CPU credits in the last 24 hours |
+| Activity | Page views and API calls by day (the app's log, which starts again when the container is replaced), changes by kind and by person, sign-ins, and the changes that exist only on this copy, which `deploy.sh --data` would replace |
+| Costs | What Azure has billed by service and day, an estimate from list prices for what it has not billed yet (it runs a day or two late), and the month against the budget. Answers are kept for four hours, because Azure limits how often it can be asked |
+
+The log holds paths and times, never a visitor's address, and wrong tries at the shared password are not logged. The report names staff by email, so do not paste it in public.
+
+**When nobody is looking**, Azure emails the subscription's owners if the site does not answer from two places (asked every 15 minutes) or its certificate has under 14 days left, if the machine is down, if memory is under 10%, or if the CPU credits are nearly gone. A full disk and a stopped scheduler are seen only by the report. `--destroy` removes the alerts with the rest.
 
 ## Change it and look at it
 

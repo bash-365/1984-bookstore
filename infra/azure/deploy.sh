@@ -167,6 +167,11 @@ case "$mode" in
     init
     # Before anything is created: a first deploy without its data is no use.
     if ! tofu_ show -json "$plan" | grep -q '"actions":\["delete"\]' && [[ ! -f "$STATE_DIR/loaded" ]]; then snapshot; fi
+    # The outside check's workspace needs this service switched on for the subscription (once; it costs nothing).
+    if [[ "$(az provider show -n Microsoft.OperationalInsights --query registrationState -o tsv)" != Registered ]]; then
+      echo "== registering Microsoft.OperationalInsights"
+      az provider register -n Microsoft.OperationalInsights --wait
+    fi
     tofu_ apply -input=false "$plan"
     rm -f "$plan"
     if [[ -z "$(tofu_ state list)" ]]; then rm -f "$STATE_DIR/loaded"; echo "deploy: everything is removed"; exit 0; fi

@@ -16,6 +16,10 @@ terraform {
 
 # The subscription is never written here: deploy.sh passes the one the operator is signed in to.
 provider "azurerm" {
-  features {}
-  resource_provider_registrations = "none" # everything used here is registered already
+  features {
+    application_insights {
+      disable_generated_rule = true # Azure would add an alert of its own that --destroy does not know about
+    }
+  }
+  resource_provider_registrations = "none" # deploy.sh --apply registers the one that may be missing
 }

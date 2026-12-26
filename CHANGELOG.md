@@ -14,7 +14,7 @@
 
 ### Added
 
-- `infra/azure/`: a review copy of the shop on one Azure machine, behind a password, with the production compose file and settings ([docs/azure-review.md](docs/azure-review.md)).
+- `infra/azure/`: a review copy of the shop on one Azure machine, behind a password, with the production compose file and settings ([docs/azure-review.md](docs/azure-review.md)). `infra/azure/monitor.py` reports its health, activity and costs, and Azure emails its owners when it is down or short of memory or CPU credits.
 - `bookstore import_sqlite PATH`: an existing shop's SQLite database (schema 8) into Postgres with its ids, verified table by table ([docs/migrating-from-sqlite.md](docs/migrating-from-sqlite.md)); `bookstore seed`: a small fictional shop to try it with.
 - Copies carry what a buyer and the marketplaces need: condition notes, jacket condition, first edition, signed, weight.
 - `bookstore staff` and `bookstore apikey`; an admin back office at `/admin/`; the audit trail records who made each change.

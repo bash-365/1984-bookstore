@@ -67,6 +67,21 @@ jobs:
           expect 401 -u "review:$password" https://localhost/api/v1/books
           expect 308 http://localhost/
           curl -skI -u "review:$password" https://localhost/ | grep -i 'x-robots-tag: noindex'
+      - name: The monitor's probe reads a real machine
+        run: |
+          sleep 5
+          sudo python3 - 7 < infra/azure/host/probe.py | tee "$RUNNER_TEMP/probe.json"
+          python3 - "$RUNNER_TEMP/probe.json" <<'EOF'
+          import json, sys
+          sys.path.insert(0, "infra/azure")
+          import monitor
+          host = json.load(open(sys.argv[1]))
+          found = monitor.judge_health(None, host, None)
+          print(*found, sep="\n")
+          assert host["shop"]["staff_without_authenticator"] == 1 and host["queue"] is not None and host["beat_age_s"] is not None
+          assert sum(day.get("pages", 0) for day in host["requests"]["days"].values()) >= 3
+          assert not [text for level, text in found if level == "FAIL"]
+          EOF
       - name: Load a shop's data over it, as deploy.sh --data does
         working-directory: /srv/1984-bookstore
         run: |
