@@ -82,6 +82,7 @@ jobs:
           assert sum(day.get("pages", 0) for day in host["requests"]["days"].values()) >= 3
           assert not [text for level, text in found if level == "FAIL"]
           EOF
+      - name: Load a shop's data over it, as deploy.sh --data does
         working-directory: /srv/1984-bookstore
         run: |
           up() { sudo REPO="$REPO" REF="$REF" SITE_HOST="$SITE_HOST" OWNER_EMAIL="$OWNER_EMAIL" bash host-up.sh; }
