@@ -143,7 +143,7 @@ resource "azurerm_consumption_budget_resource_group" "review" {
 
   notification {
     operator       = "GreaterThanOrEqualTo"
-    threshold      = 80
+    threshold      = 90 # a normal month is about $40 of $50
     threshold_type = "Actual"
     contact_roles  = ["Owner"]
   }

@@ -25,6 +25,6 @@ if [[ -z "${DATABASE_URL:-}" ]]; then
 fi
 export APP_ENV=test
 
-ruff check src tests tools
+ruff check src tests tools infra
 python -m bookstore makemigrations --check --dry-run >/dev/null || { echo "a model changed without a migration: run 'bookstore makemigrations'" >&2; exit 1; }
 python -m pytest "$@"
