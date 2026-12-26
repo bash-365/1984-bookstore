@@ -99,8 +99,10 @@ def public(host: str) -> dict:
     except ValueError:
         out["checks"] = {}
     out["door"] = {path: get(path)[0] for path in ("/", "/staff/", "/covers/", "/api/v1/books")}
+    tls_only = ssl.create_default_context()
+    tls_only.minimum_version = ssl.TLSVersion.TLSv1_2
     try:
-        with socket.create_connection((host, 443), 10) as raw, ssl.create_default_context().wrap_socket(raw, server_hostname=host) as tls:
+        with socket.create_connection((host, 443), 10) as raw, tls_only.wrap_socket(raw, server_hostname=host) as tls:
             out["certificate_days"] = round((ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"]) - time.time()) / 86400)
     except OSError:
         pass
