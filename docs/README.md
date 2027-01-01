@@ -21,6 +21,7 @@
 | [`docs/ai-and-graph.md`](ai-and-graph.md) | How every book becomes reachable by AI: the Neo4j graph of Open Library and the shop, embeddings for search by meaning, the MCP server for assistants, the app's Ask and related-books features, and local front covers. |
 | [`docs/architecture.md`](architecture.md) | The apps, the data model, the API conventions and the design decisions behind 1984 Bookstore. |
 | [`docs/azure-review.md`](azure-review.md) | A temporary copy of 1984 Bookstore on one Azure machine, for looking the shop over before the production server is built: what it runs, what it costs, how to put it up, update it and take it down. |
+| [`docs/azure-review-quick-guide.md`](azure-review-quick-guide.md) | A plain-language guide for non-technical reviewers trying the 1984 Bookstore frontend on the temporary Azure deployment. |
 | [`docs/azure-review-user-guide.md`](azure-review-user-guide.md) | A screenshot-led walkthrough of the 1984 Bookstore frontend on the temporary Azure review deployment. |
 | [`docs/book-text.md`](book-text.md) | How a book's own pages come into 1984 Bookstore from ocrmd: chapters, the copyright page as edition evidence, search inside the books, search by meaning, Ask with passages, the MCP tools, and what is kept private. |
 | [`docs/brand.md`](brand.md) | The name, the story, the voice, the colours, the type and the marks of 1984 Bookstore, and where each may and may not be used. |
